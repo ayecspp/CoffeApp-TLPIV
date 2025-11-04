@@ -4,7 +4,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 
 interface CartItem {
-  id: number;
+  id: number | string;
   name: string;
   price: number;
   quantity: number;
@@ -15,7 +15,7 @@ interface CartProps {
   isOpen: boolean;
   onClose: () => void;
   items: CartItem[];
-  onUpdateQuantity?: (id: number, quantity: number) => void;
+  onUpdateQuantity?: (id: number | string, quantity: number) => void;
   onCheckout?: () => void;
 }
 

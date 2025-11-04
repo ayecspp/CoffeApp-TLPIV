@@ -3,13 +3,13 @@ import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { ShoppingCart } from "lucide-react";
 
 interface ProductCardProps {
-  id: number;
+  id: number | string;
   name: string;
   description: string;
   price: number;
   image: string;
   category?: string;
-  onAddToCart?: (id: number) => void;
+  onAddToCart?: (id: number | string) => void;
 }
 
 export default function ProductCard({

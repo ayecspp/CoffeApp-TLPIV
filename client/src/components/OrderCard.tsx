@@ -4,14 +4,14 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 import { useState } from "react";
 
 interface OrderItem {
-  id: number;
+  id: number | string;
   name: string;
   quantity: number;
   price: number;
 }
 
 interface OrderCardProps {
-  id: number;
+  id: number | string;
   orderNumber: string;
   date: string;
   status: "pending" | "preparing" | "ready" | "completed";

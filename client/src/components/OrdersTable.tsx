@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Eye } from "lucide-react";
 
 interface Order {
-  id: number;
+  id: number | string;
   orderNumber: string;
   customer: string;
   items: number;
@@ -29,8 +29,8 @@ interface Order {
 
 interface OrdersTableProps {
   orders: Order[];
-  onStatusChange?: (id: number, status: string) => void;
-  onViewDetails?: (id: number) => void;
+  onStatusChange?: (id: number | string, status: string) => void;
+  onViewDetails?: (id: number | string) => void;
 }
 
 const statusConfig = {

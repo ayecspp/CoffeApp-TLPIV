@@ -3,6 +3,10 @@ import Navbar from "@/components/Navbar";
 import ProductCard from "@/components/ProductCard";
 import Cart from "@/components/Cart";
 import { Badge } from "@/components/ui/badge";
+import { useAuth } from "@/contexts/AuthContext";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import cappuccinoImage from "@assets/generated_images/Cappuccino_product_photo_8937538a.png";
 import espressoImage from "@assets/generated_images/Espresso_product_photo_1beade8b.png";
 import icedLatteImage from "@assets/generated_images/Iced_latte_product_photo_daa35900.png";
@@ -10,10 +14,28 @@ import croissantImage from "@assets/generated_images/Croissant_product_photo_c6a
 import muffinImage from "@assets/generated_images/Chocolate_muffin_photo_f2b3065b.png";
 import sandwichImage from "@assets/generated_images/Sandwich_product_photo_12403c7f.png";
 
+const productImages: Record<string, string> = {
+  Cappuccino: cappuccinoImage,
+  Espresso: espressoImage,
+  "Latte Helado": icedLatteImage,
+  Americano: cappuccinoImage,
+  Croissant: croissantImage,
+  "Muffin de Chocolate": muffinImage,
+  "Tarta de Manzana": croissantImage,
+  "Sándwich Gourmet": sandwichImage,
+  "Club Sandwich": sandwichImage,
+};
+
 export default function MenuPage() {
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [cartItems, setCartItems] = useState<any[]>([]);
+  const { user } = useAuth();
+  const { toast } = useToast();
+
+  const { data: products = [] } = useQuery({
+    queryKey: ["/api/products"],
+  });
 
   const categories = [
     { id: "all", label: "Todos" },
@@ -22,64 +44,36 @@ export default function MenuPage() {
     { id: "sandwiches", label: "Sándwiches" },
   ];
 
-  const allProducts = [
-    {
-      id: 1,
-      name: "Cappuccino",
-      description: "Espresso con espuma de leche cremosa y arte latte",
-      price: 4.5,
-      image: cappuccinoImage,
-      category: "coffee",
-    },
-    {
-      id: 2,
-      name: "Espresso",
-      description: "Café expreso intenso de origen único",
-      price: 3.0,
-      image: espressoImage,
-      category: "coffee",
-    },
-    {
-      id: 3,
-      name: "Latte Helado",
-      description: "Café con leche servido sobre hielo",
-      price: 5.0,
-      image: icedLatteImage,
-      category: "coffee",
-    },
-    {
-      id: 4,
-      name: "Croissant",
-      description: "Croissant de mantequilla recién horneado",
-      price: 3.0,
-      image: croissantImage,
-      category: "pastries",
-    },
-    {
-      id: 5,
-      name: "Muffin de Chocolate",
-      description: "Muffin húmedo con chispas de chocolate",
-      price: 3.5,
-      image: muffinImage,
-      category: "pastries",
-    },
-    {
-      id: 6,
-      name: "Sándwich Gourmet",
-      description: "Pan artesanal con vegetales frescos y queso",
-      price: 7.5,
-      image: sandwichImage,
-      category: "sandwiches",
-    },
-  ];
-
   const filteredProducts =
     selectedCategory === "all"
-      ? allProducts
-      : allProducts.filter((p) => p.category === selectedCategory);
+      ? products
+      : products.filter((p: any) => p.category === selectedCategory);
 
-  const handleAddToCart = (productId: number) => {
-    const product = allProducts.find((p) => p.id === productId);
+  const createOrderMutation = useMutation({
+    mutationFn: async (orderData: any) => {
+      const response = await apiRequest("POST", "/api/orders", orderData);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/orders"] });
+      setCartItems([]);
+      setIsCartOpen(false);
+      toast({
+        title: "¡Orden creada!",
+        description: "Tu orden ha sido enviada exitosamente",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleAddToCart = (productId: string) => {
+    const product = products.find((p: any) => p.id === productId);
     if (!product) return;
 
     const existingItem = cartItems.find((item) => item.id === productId);
@@ -97,7 +91,7 @@ export default function MenuPage() {
     setIsCartOpen(true);
   };
 
-  const handleUpdateQuantity = (id: number, quantity: number) => {
+  const handleUpdateQuantity = (id: string, quantity: number) => {
     if (quantity <= 0) {
       setCartItems(cartItems.filter((item) => item.id !== id));
     } else {
@@ -107,12 +101,28 @@ export default function MenuPage() {
     }
   };
 
+  const handleCheckout = () => {
+    const total = cartItems.reduce(
+      (sum, item) => sum + parseFloat(item.price) * item.quantity,
+      0
+    );
+
+    const orderItems = cartItems.map((item) => ({
+      productId: item.id,
+      quantity: item.quantity,
+      price: parseFloat(item.price),
+    }));
+
+    createOrderMutation.mutate({ items: orderItems, total });
+  };
+
   return (
     <div className="min-h-screen">
       <Navbar
         cartItemCount={cartItems.reduce((sum, item) => sum + item.quantity, 0)}
         onCartClick={() => setIsCartOpen(true)}
-        isAuthenticated={true}
+        isAuthenticated={!!user}
+        userRole={user?.role}
       />
 
       <div className="max-w-7xl mx-auto px-4 py-8">
@@ -133,10 +143,15 @@ export default function MenuPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredProducts.map((product) => (
+          {filteredProducts.map((product: any) => (
             <ProductCard
               key={product.id}
-              {...product}
+              id={product.id}
+              name={product.name}
+              description={product.description}
+              price={parseFloat(product.price)}
+              image={productImages[product.name] || cappuccinoImage}
+              category={product.category}
               onAddToCart={handleAddToCart}
             />
           ))}
@@ -146,14 +161,13 @@ export default function MenuPage() {
       <Cart
         isOpen={isCartOpen}
         onClose={() => setIsCartOpen(false)}
-        items={cartItems}
+        items={cartItems.map(item => ({
+          ...item,
+          image: productImages[item.name] || cappuccinoImage,
+          price: parseFloat(item.price),
+        }))}
         onUpdateQuantity={handleUpdateQuantity}
-        onCheckout={() => {
-          console.log("Checkout", cartItems);
-          alert("¡Orden creada exitosamente!");
-          setCartItems([]);
-          setIsCartOpen(false);
-        }}
+        onCheckout={handleCheckout}
       />
     </div>
   );
